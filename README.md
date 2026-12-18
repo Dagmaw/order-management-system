@@ -189,8 +189,6 @@ See [Section 6](docs/part-2/section-06-authentication.md) for the complete acces
 
 ### Part 6
 
-### Part 6
-
 - [Section 17 - API contracts and routing](docs/part-6/section-17-contracts-and-routing.md)
 - [Section 18 - Browser authentication and React sign-in](docs/part-6/section-18-browser-authentication.md)
 - [Section 19 - React catalog and order form](docs/part-6/section-19-react-catalog.md)
