@@ -187,6 +187,10 @@ See [Section 6](docs/part-2/section-06-authentication.md) for the complete acces
 
 - [Section 14 - Deployment Automation](docs/part-5/section-14-deployment-automation.md) - approved workflow demonstration passed all 17 read-only checks.
 
+### Part 6
+
+- [Part 6 - Frontend delivery](docs/part-6/README.md)
+
 ## Testing
 
 Run all .NET tests:

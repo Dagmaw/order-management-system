@@ -1,6 +1,6 @@
 services:
   api:
-    image: order-management-api:section7
+    image: order-management-api:apipart6
     build:
       context: .
       dockerfile: src/OrderManagement.API/Dockerfile
@@ -20,7 +20,7 @@ services:
       - .env.local
 
   inventory:
-    image: inventory-service:section8
+    image: inventory-service:invpart6
     build:
       context: ./services/inventory-service
       dockerfile: Dockerfile
