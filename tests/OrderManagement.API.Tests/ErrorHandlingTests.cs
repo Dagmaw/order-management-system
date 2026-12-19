@@ -243,5 +243,13 @@ public class ErrorHandlingTests
             throw new NotSupportedException(
                 "Login is not used by this test service.");
         }
+
+        public Task<System.Security.Claims.ClaimsPrincipal?> CreateBrowserPrincipalAsync(
+            LoginDto dto,
+            CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException(
+                "Browser login is not used by this test service.");
+        }
     }
 }
