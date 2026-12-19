@@ -52,28 +52,28 @@ export async function write(path: string, body?: string, key?: string, signal?: 
 }
 
 export async function placeOrder(attempt: Attempt, signal: AbortSignal): Promise<Order | { id: number }> {
-    // Why: Submit the captured request before deciding whether to poll.
+    // Why: Reuse the stored payload and key for the same logical order.
     const response = await write('/api/orders', attempt.body, attempt.key, signal);
     if (response.status === 201) return response.json();
-    // Why: Follow the status URL the API returned for this specific submission.
+    // Why: Use the server-supplied status URL when it accepts work asynchronously.
     const location = response.headers.get('Location');
     if (response.status !== 202 || !location) throw new Error('Missing submission status URL.');
     const url = new URL(location, window.location.origin);
-    // Why: Keep polling inside the expected API origin and route.
+    // Why: Keep status requests within the expected origin and API path.
     if (url.origin !== window.location.origin ||
         !url.pathname.startsWith('/api/orders/submissions/')) {
         throw new Error('Unexpected submission status URL.');
     }
     // Bound polling and stop when the server reports a terminal state.
 
-    // Why: Limit background requests so a pending order cannot poll forever.
+    // Why: Limit the number of status checks.
     for (let check = 0; check < 15; check++) {
         const submission = await read<Submission>(url.pathname + url.search, signal);
         if (submission.state === 'Completed' && submission.orderId !== undefined &&
             submission.orderId !== null) return { id: submission.orderId };
         if (['Rejected', 'Compensated'].includes(submission.state)) throw new HttpError(409);
         await new Promise<void>(resolve => window.setTimeout(resolve, 1000));
-        // Why: Stop when the page or deadline cancels this attempt.
+        // Why: End polling when the caller cancels the attempt.
         signal.throwIfAborted();
     }
     throw new Error('Status is still unknown. Check again using the same submission.');

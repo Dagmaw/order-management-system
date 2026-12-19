@@ -72,12 +72,22 @@ function Catalog() {
       // Why: Open the committed order as soon as the API supplies its ID.
       navigate('/orders/' + order.id);
     } catch (error) {
-      if (error instanceof HttpError && error.isValidationError) {
-        // Why: The API rejected this payload. Unlock the form so the customer can correct it.
-        setAttempt(undefined);
-        setMessage('Check the selected products and enter quantities from 1 to 1,000.');
-      }
-    } finally {
+    if (error instanceof HttpError && error.isValidationError) {
+      // The API rejected the submitted values. Let the customer edit the form.
+      setAttempt(undefined);
+      setMessage('Check the selected products and enter quantities from 1 to 1,000.');
+    } else if (error instanceof HttpError && error.status === 409) {
+      // Stop retrying this attempt after a rejection or submission conflict.
+      setAttempt(undefined);
+      setMessage('The order was rejected or the submission conflicted.');
+    } else if (error instanceof HttpError && error.status === 401) {
+      // Keep the saved attempt because the session may have expired during polling.
+      setMessage('Your session expired. Sign in again and check Orders before submitting again.');
+    } else {
+      // The order may already exist. Keep the original key and body for retry.
+      setMessage('The result is uncertain. Retry this submission to check the same order.');
+    }
+  } finally {
       window.clearTimeout(timeout);
       active.current = null;
       setBusy(false);
