@@ -41,10 +41,21 @@ function Catalog() {
     const items = Object.entries(quantities)
         .filter(([, quantity]) => quantity > 0)
         .map(([id, quantity]) => ({ productId: Number(id), quantity }));
-    if (!attempt && (items.length === 0 || items.length > 10 ||
-        items.some(item => !Number.isInteger(item.quantity)))) {
-      setMessage('Select between 1 and 10 products with whole-number quantities.');
-      return;
+    if (!attempt) {
+      // Validate the original inputs because the filter removes negative quantities.
+      const hasInvalidQuantity = Object.values(quantities).some(
+          quantity => !Number.isInteger(quantity) || quantity < 0 || quantity > 1000,
+      );
+
+      if (hasInvalidQuantity) {
+        setMessage('Enter a whole-number quantity from 1 to 1,000, or 0 to skip a product.');
+        return;
+      }
+
+      if (items.length < 1 || items.length > 10) {
+        setMessage('Select between 1 and 10 products.');
+        return;
+      }
     }
     // Keep the exact body and UUID together when the previous result is uncertain.
 
@@ -61,13 +72,10 @@ function Catalog() {
       // Why: Open the committed order as soon as the API supplies its ID.
       navigate('/orders/' + order.id);
     } catch (error) {
-      if (error instanceof HttpError && error.status === 409) {
+      if (error instanceof HttpError && error.isValidationError) {
+        // Why: The API rejected this payload. Unlock the form so the customer can correct it.
         setAttempt(undefined);
-        setMessage('The order was rejected or the submission conflicted.');
-      } else if (error instanceof HttpError && error.status === 401) {
-        setMessage('Your session expired. Sign in again before continuing.');
-      } else {
-        setMessage('The result is uncertain. Retry this submission to check the same order.');
+        setMessage('Check the selected products and enter quantities from 1 to 1,000.');
       }
     } finally {
       window.clearTimeout(timeout);
@@ -84,7 +92,7 @@ function Catalog() {
     <h2>Catalog</h2>
     {products.data.map(product => <p key={product.id}>
       <label>{product.name} · {product.price}
-        <input type="number" min="0" step="1" disabled={!!attempt}
+        <input type="number" min="0" max={1000} step="1" disabled={!!attempt}
                value={quantities[product.id] ?? 0}
                onChange={event => setQuantities({ ...quantities, [product.id]: Number(event.target.value) })} />
       </label>

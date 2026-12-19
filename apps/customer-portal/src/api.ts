@@ -7,10 +7,12 @@ export type Attempt = { key: string; body: string };
 
 export class HttpError extends Error {
     readonly status: number;
+    readonly isValidationError: boolean;
 
-    constructor(status: number) {
+    constructor(status: number, isValidationError = false) {
         super('Request failed (' + status + ').');
         this.status = status;
+        this.isValidationError = isValidationError;
     }
 }
 
@@ -18,7 +20,19 @@ export class HttpError extends Error {
 async function request(url: string, init?: RequestInit) {
     // Why: Send the server-issued browser cookie with same-origin calls.
     const response = await fetch(url, { ...init, credentials: 'same-origin' });
-    if (!response.ok) throw new HttpError(response.status);
+    if (!response.ok) {
+        // Why: Inspect the API's validation response before deciding whether to unlock the form.
+        const problem = response.status === 400
+            ? await response.json().catch(() => null)
+            : null;
+
+        const isValidationError =
+            problem?.errors != null && Object.keys(problem.errors).length > 0;
+
+        throw new HttpError(response.status, isValidationError);
+    }
+
+    // Return the successful response so callers can read its body, status, and headers.
     return response;
 }
 

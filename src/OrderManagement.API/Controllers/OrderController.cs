@@ -8,7 +8,7 @@ using OrderManagement.Application.Interfaces;
 
 namespace OrderManagement.API.Controllers;
 
-[Authorize(AuthenticationSchemes = "OrderClient", Roles = "Customer,Admin")]
+[Authorize(AuthenticationSchemes = "OrdersClient", Roles = "Customer,Admin")]
 [ApiController]
 [Route("api/orders")]
 public class OrderController : ControllerBase
