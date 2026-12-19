@@ -17,6 +17,9 @@ using OrderManagement.API.ExceptionHandling;
 using Serilog;
 using Serilog.Formatting.Compact;
 using OrderManagement.API.Middleware;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using OrderManagement.API.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -149,9 +152,55 @@ builder.Services
         "Jwt:SigningKeyBase64 must contain a Base64-encoded key of at least 32 bytes.")
     .ValidateOnStart();
 
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer();
+builder.Services.AddDataProtection()
+    // Why: Give API replicas the same application identity for reading protected data.
+    .SetApplicationName("OrderManagement")
+    // Why: Use a shared persistent directory so a task replacement can read existing cookies.
+    .PersistKeysToFileSystem(new DirectoryInfo(
+        builder.Configuration["BrowserSession:KeyDirectory"]
+        ?? throw new InvalidOperationException("Configure BrowserSession:KeyDirectory.")));
+
+builder.Services.AddSingleton<PostgresBrowserTickets>();
+// Why: Agree on the exact request header React will send for writes.
+builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-Token");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    // Why: Keep bearer support for current API clients and Swagger.
+    .AddJwtBearer()
+    .AddPolicyScheme("OrdersClient", "Orders caller", options =>
+        // An explicit authorization header keeps existing bearer clients on their scheme.
+        // Why: Use the presented bearer header when supplied and otherwise try the browser scheme.
+        options.ForwardDefaultSelector = context =>
+            context.Request.Headers.ContainsKey("Authorization")
+                ? JwtBearerDefaults.AuthenticationScheme : "BrowserSession")
+    .AddCookie("BrowserSession", options =>
+    {
+        options.Cookie.Name = "orders.session";
+        // Why: Keep the session reference out of browser scripts.
+        options.Cookie.HttpOnly = true;
+        // Why: Limit cookie attachment on cross-site requests while supporting normal navigation.
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        // Why: Require HTTPS in the deployed environment.
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+            ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+        // Why: Use a fixed expiry that is easier to test across replicas.
+        options.SlidingExpiration = false;
+        // Why: Return an API status the SPA can handle directly.
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddOptions<CookieAuthenticationOptions>("BrowserSession")
+    // Why: Put ticket state in the shared store so requests can land on any replica.
+    .Configure<PostgresBrowserTickets>((options, store) => options.SessionStore = store);
 
 builder.Services
     .AddOptions<JwtBearerOptions>(

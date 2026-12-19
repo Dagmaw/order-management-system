@@ -156,46 +156,13 @@ public class AuthService : IAuthService
     LoginDto dto,
     CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(dto);
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (string.IsNullOrWhiteSpace(dto.Email) ||
-            string.IsNullOrEmpty(dto.Password) ||
-            dto.Email.Length > 256 ||
-            dto.Password.Length > 128)
-        {
-            return null;
-        }
-
-        var email = dto.Email.Trim().ToLowerInvariant();
-
-        var account = await _userManager.FindByEmailAsync(email);
-
+        var account = await CheckCredentialsAsync(dto, cancellationToken);
         if (account is null)
         {
             return null;
         }
 
-        var signInResult =
-            await _signInManager.CheckPasswordSignInAsync(
-                account,
-                dto.Password,
-                lockoutOnFailure: true);
-
-        if (!signInResult.Succeeded)
-        {
-            return null;
-        }
-
-        var userExists = await _db.DomainUsers.AnyAsync(
-            u => u.Id == account.UserId,
-            cancellationToken);
-
-        if (!userExists)
-        {
-            return null;
-        }
+        var email = dto.Email.Trim().ToLowerInvariant();
 
         var roles = await _userManager.GetRolesAsync(account);
 
@@ -254,5 +221,81 @@ public class AuthService : IAuthService
             Email = account.Email ?? email,
             Roles = roles.ToArray()
         };
+    }
+
+    private async Task<ApplicationUser?> CheckCredentialsAsync(
+        LoginDto dto,
+        CancellationToken cancellationToken)
+    {
+        // Move the existing code from ThrowIfNull through the !userExists check here.
+        // Keep the account lookup, password check, lockout, and domain-user check.
+        ArgumentNullException.ThrowIfNull(dto);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(dto.Email) ||
+            string.IsNullOrEmpty(dto.Password) ||
+            dto.Email.Length > 256 ||
+            dto.Password.Length > 128)
+        {
+            return null;
+        }
+
+        var email = dto.Email.Trim().ToLowerInvariant();
+
+        var account = await _userManager.FindByEmailAsync(email);
+
+        if (account is null)
+        {
+            return null;
+        }
+
+        var signInResult =
+            await _signInManager.CheckPasswordSignInAsync(
+                account,
+                dto.Password,
+                lockoutOnFailure: true);
+
+        if (!signInResult.Succeeded)
+        {
+            return null;
+        }
+
+        var userExists = await _db.DomainUsers.AnyAsync(
+            u => u.Id == account.UserId,
+            cancellationToken);
+
+        if (!userExists)
+        {
+            return null;
+        }
+        return account;
+    }
+
+    public async Task<ClaimsPrincipal?> CreateBrowserPrincipalAsync(
+        LoginDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        var account = await CheckCredentialsAsync(dto, cancellationToken);
+        if (account is null)
+        {
+            return null;
+        }
+
+        // Keep the claim names already used by the Orders API.
+        var claims = new List<Claim>
+        {
+            new("sub", account.Id),
+            new("user_id", account.UserId.ToString(CultureInfo.InvariantCulture))
+        };
+
+        foreach (var role in await _userManager.GetRolesAsync(account))
+        {
+            claims.Add(new Claim("role", role));
+        }
+
+        // Identify browser requests and tell ASP.NET Core which claim represents roles.
+        return new ClaimsPrincipal(
+            new ClaimsIdentity(claims, "BrowserSession", "sub", "role"));
     }
 }
