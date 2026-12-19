@@ -8,7 +8,9 @@ services:
       - "127.0.0.1:5080:8080"
     env_file:
       - .env.local
-
+    volumes:
+      - orders_browser_keys:/var/ordermanagement/session-keys
+  
   tools:
     image: mcr.microsoft.com/dotnet/sdk:10.0
     profiles:
@@ -36,3 +38,6 @@ services:
     working_dir: /workspace
     volumes:
       - ./infra/learning:/workspace
+
+volumes:
+  orders_browser_keys:

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Antiforgery;
 using OrderManagement.Infrastructure.Inventory;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ using OrderManagement.Application.Interfaces;
 
 namespace OrderManagement.API.Controllers;
 
-[Authorize(Roles = "Customer,Admin")]
+[Authorize(AuthenticationSchemes = "OrderClient", Roles = "Customer,Admin")]
 [ApiController]
 [Route("api/orders")]
 public class OrderController : ControllerBase
@@ -79,65 +80,72 @@ public class OrderController : ControllerBase
     public async Task<ActionResult<OrderDto>> CreateOrderAsync(
         [FromBody] PlaceOrderDto dto,
         CancellationToken cancellationToken,
+        [FromServices] IAntiforgery antiforgery,
         [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null)
-    {
-        int orderUserId;
-
-        if (User.IsInRole("Admin"))
         {
-            if (!dto.UserId.HasValue)
+            // Browser sessions use cookies, so verify the antiforgery token before any order work.
+            if (User.Identity?.AuthenticationType == "BrowserSession"
+                && !await antiforgery.IsRequestValidAsync(HttpContext))
             {
-                return Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "User ID required",
-                    detail: "Administrators must specify the order's User ID.");
+                return BadRequest(new { detail = "Missing or invalid antiforgery token." });
+            }
+            int orderUserId;
+
+            if (User.IsInRole("Admin"))
+            {
+                if (!dto.UserId.HasValue)
+                {
+                    return Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "User ID required",
+                        detail: "Administrators must specify the order's User ID.");
+                }
+
+                orderUserId = dto.UserId.Value;
+            }
+            else
+            {
+                if (!User.TryGetDomainUserId(out var currentUserId))
+                {
+                    return Forbid();
+                }
+
+                if (dto.UserId.HasValue &&
+                    dto.UserId.Value != currentUserId)
+                {
+                    return Forbid();
+                }
+
+                orderUserId = currentUserId;
             }
 
-            orderUserId = dto.UserId.Value;
-        }
-        else
-        {
-            if (!User.TryGetDomainUserId(out var currentUserId))
+            var serviceDto = new CreateOrderDto
             {
-                return Forbid();
+                UserId = orderUserId,
+                Items = dto.Items
+            };
+
+            if (_submissions is not null)
+            {
+                if (!Guid.TryParse(idempotencyKey, out var key) || key == Guid.Empty)
+                    return Problem(statusCode:400,title:"Idempotency-Key required",detail:"Provide one UUID for this logical order and reuse it for retries.");
+                var actor = User.FindFirst("sub")?.Value;
+                if (string.IsNullOrWhiteSpace(actor)) return Forbid();
+                var submission = await _submissions.SubmitAsync(actor,key,serviceDto,cancellationToken);
+                if (submission.State == "Completed" && submission.OrderId is int completedId)
+                    return CreatedAtRoute("GetOrderById",new { id=completedId },await _orderService.GetOrderByIdAsync(completedId,cancellationToken));
+                if (submission.State is "Compensated" or "Rejected") return Conflict(submission);
+                return AcceptedAtAction(nameof(GetSubmissionAsync),new { id=submission.Id },submission);
             }
 
-            if (dto.UserId.HasValue &&
-                dto.UserId.Value != currentUserId)
-            {
-                return Forbid();
-            }
+            var order = await _orderService.CreateOrderAsync(
+                serviceDto,
+                cancellationToken);
 
-            orderUserId = currentUserId;
-        }
-
-        var serviceDto = new CreateOrderDto
-        {
-            UserId = orderUserId,
-            Items = dto.Items
-        };
-
-        if (_submissions is not null)
-        {
-            if (!Guid.TryParse(idempotencyKey, out var key) || key == Guid.Empty)
-                return Problem(statusCode:400,title:"Idempotency-Key required",detail:"Provide one UUID for this logical order and reuse it for retries.");
-            var actor = User.FindFirst("sub")?.Value;
-            if (string.IsNullOrWhiteSpace(actor)) return Forbid();
-            var submission = await _submissions.SubmitAsync(actor,key,serviceDto,cancellationToken);
-            if (submission.State == "Completed" && submission.OrderId is int completedId)
-                return CreatedAtRoute("GetOrderById",new { id=completedId },await _orderService.GetOrderByIdAsync(completedId,cancellationToken));
-            if (submission.State is "Compensated" or "Rejected") return Conflict(submission);
-            return AcceptedAtAction(nameof(GetSubmissionAsync),new { id=submission.Id },submission);
-        }
-
-        var order = await _orderService.CreateOrderAsync(
-            serviceDto,
-            cancellationToken);
-
-        return CreatedAtRoute(
-            "GetOrderById",
-            new { id = order.Id },
-            order);
+            return CreatedAtRoute(
+                "GetOrderById",
+                new { id = order.Id },
+                order);
     }
 
     [HttpGet("submissions/{id:guid}")]
