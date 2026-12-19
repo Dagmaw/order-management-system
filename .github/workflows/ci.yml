@@ -30,8 +30,11 @@ jobs:
            run: dotnet restore OrderManagementSystem.sln   
          - name: Build solution
            run: dotnet build OrderManagementSystem.sln --configuration Release --no-restore
-         - name: Run .NETtests
+         - name: Run .NET tests
            run: dotnet test OrderManagementSystem.sln --configuration Release --no-build --verbosity normal
+           env:
+            # Give the API test host a writable directory for its temporary keys.
+            BrowserSession__KeyDirectory: ${{ runner.temp }}/oms-api-test-keys
 
     inventory:
         name: Java - Build and Test
