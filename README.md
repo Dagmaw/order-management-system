@@ -189,12 +189,14 @@ See [Section 6](docs/part-2/section-06-authentication.md) for the complete acces
 
 ### Part 6
 
-- [Section 17 - API contracts and routing](docs/part-6/section-17-contracts-and-routing.md)
-- [Section 18 - Browser authentication and React sign-in](docs/part-6/section-18-browser-authentication.md)
-- [Section 19 - React catalog and order form](docs/part-6/section-19-react-catalog.md)
-- [Section 20 - Order submission, polling, and safe retries](docs/part-6/section-20-order-submission.md)
-- [Section 21 - Order history and Java operator access](docs/part-6/section-21-history-and-operator-access.md)
-- [Section 22 - Angular dashboard and AWS dev release](docs/part-6/section-22-angular-and-release.md)
+**Frontend delivery.** The local React journey is verified from sign-in and PostgreSQL-backed product browsing through order submission and history. The portal submitted product ID 6 with quantity 1, the API returned `201 Created`, and Order 7 appeared in the customer’s history.
+
+- [Section 17 - API contracts and routing](docs/part-6/section-17-contracts-and-routing.md) — Trace frontend requests through the Vite proxy to the Orders API.
+- [Section 18 - Browser authentication and React sign-in](docs/part-6/section-18-browser-authentication.md) — Verify cookie-based sign-in, antiforgery requests, and the browser session check.
+- [Section 19 - React catalog and order form](docs/part-6/section-19-react-catalog.md) — Read existing PostgreSQL products through the API. Verified locally that all-zero, fractional, and over-limit quantities are blocked before submission.
+- [Section 20 - Order submission, polling, and safe retries](docs/part-6/section-20-order-submission.md) — The local `201 Created` path passed after aligning the controller’s `OrdersClient` scheme with its registration. The `202 Accepted` polling and successful-submission replay checks are pending.
+- [Section 21 - Order history and Java operator access](docs/part-6/section-21-history-and-operator-access.md) — Local customer history passed. Cross-customer denial and the protected Java operator lookup are separate checks.
+- [Section 22 - Angular dashboard and AWS dev release](docs/part-6/section-22-angular-and-release.md) — Follow the operator journey and release checklist. Verify the AWS dev journey before sharing release URLs or publishing the LinkedIn post.
 
 ## Testing
 
