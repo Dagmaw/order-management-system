@@ -69,6 +69,8 @@ services:
       Inventory__Scope: ${E2E_SCOPE:-inventory.reserve}
       Inventory__BaseUrl: http://inventory:8080/
       Inventory__PrivateKeyPath: /run/e2e/private-key.pem
+      # Give the disposable E2E API container its own writable key directory.
+      BrowserSession__KeyDirectory: /tmp/oms-e2e-browser-keys
     volumes:
       - type: bind
         source: ${E2E_KEY_PATH:?}
