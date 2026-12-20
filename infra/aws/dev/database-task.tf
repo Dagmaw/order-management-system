@@ -1,5 +1,5 @@
 locals {
-  database_setup_image = "638500336727.dkr.ecr.us-east-1.amazonaws.com/order-management-api@sha256:e25a934e7816c06da46b5e2c05b343925bc176db8c1f4287e1da89fb9a1415c8"
+  database_setup_image = "638500336727.dkr.ecr.us-east-1.amazonaws.com/order-management-api@sha256:7534f0c7b0fcfbdeb615963b9499a907e9ff9828a2621ff81dac50071c2ede78"
 }
 
 resource "aws_ecs_task_definition" "database_setup" {
