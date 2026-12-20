@@ -507,3 +507,5 @@ crash.*.log
 
 # Local tunnel settings and isolated browser profile
 .local-inventory-tunnel/
+
+/.env.keycloak.local

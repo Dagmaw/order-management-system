@@ -1,0 +1,11 @@
+services:
+  inventory:
+    networks:
+      default: {}            # Keep the existing connection to the Orders stack.
+      keycloak-local: {}     # Reach Keycloak by its Docker service name.
+
+networks:
+
+  keycloak-local:
+    external: true
+    name: oms-keycloak-local_default

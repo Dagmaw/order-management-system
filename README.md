@@ -195,8 +195,31 @@ See [Section 6](docs/part-2/section-06-authentication.md) for the complete acces
 - [Section 18 - Browser authentication and React sign-in](docs/part-6/section-18-browser-authentication.md) — Verify cookie-based sign-in, antiforgery requests, and the browser session check.
 - [Section 19 - React catalog and order form](docs/part-6/section-19-react-catalog.md) — Read existing PostgreSQL products through the API. Verified locally that all-zero, fractional, and over-limit quantities are blocked before submission.
 - [Section 20 - Order submission, polling, and safe retries](docs/part-6/section-20-order-submission.md) — The local `201 Created` path passed after aligning the controller’s `OrdersClient` scheme with its registration. The local `202 Accepted` drill followed the submission-status URL to Order 17 and Inventory stock for product 1 fell from 78 to 77. The terminal `409 Compensated` path also passed. Multi-poll waiting, the polling limit, and lost-response replay remain pending.
-- [Section 21 - Order history and Java operator access](docs/part-6/section-21-history-and-operator-access.md) — Local customer history passed. Cross-customer denial and the protected Java operator lookup are separate checks.
+- [Section 21 - Order history and Java operator access](docs/part-6/section-21-history-and-operator-access.md) — Local customer history and the Angular → Keycloak → Inventory operator lookup are verified. Assigned Order 17 returned 200 (`RESERVED`), an anonymous request returned 401, missing scope returned 403, and unassigned Order 21 returned 404 with an empty body. Local verification is complete. Customer B saw only Order 21 in history and received 404 for Order 17 details. The C# → Java service probe reserved, replayed, and released inventory with operator access enabled.
 - [Section 22 - Angular dashboard and AWS dev release](docs/part-6/section-22-angular-and-release.md) — Follow the operator journey and release checklist. Verify the AWS dev journey before sharing release URLs or publishing the LinkedIn post.
+
+<details>
+<summary>Section 21 architecture and workflow</summary>
+
+```mermaid
+flowchart LR
+    Customer --> React["React customer portal"]
+    React -->|Session cookie| Orders["ASP.NET Core Orders API"]
+    Orders -->|Customer ownership filter| OrdersDB[("Orders PostgreSQL")]
+    Operator --> Angular["Angular operator UI"]
+    Angular <-->|Authorization code + PKCE| Keycloak["Keycloak oms-local"]
+    Angular -->|Operator bearer token| Lookup["Spring Boot operator lookup"]
+    Lookup -->|Subject + order ID to reservation UUID| InventoryDB[("Inventory PostgreSQL")]
+    Orders -->|Service access token| Service["Spring Boot service reservation endpoint"]
+    Service --> InventoryDB
+```
+
+1. **Customer reads.** React sends the session cookie with `GET /api/orders` or `GET /api/orders/{orderId}`. Orders uses the signed-in customer ID to filter history and check ownership of the requested order.
+2. **Operator reads.** Angular requests `inventory.operator.read` during Keycloak sign-in and sends the bearer token to `GET /api/operator/orders/{orderId}/reservation`. Inventory validates the token and checks the scope, looks up `sub` plus order ID in `operator_reservation_access`, and uses the assigned UUID to return the reservation status and items.
+3. **Service reservations.** Orders uses its existing service access token on the Inventory service reservation endpoint. The reserve and release regression passed with operator access enabled.
+
+</details>
+
 
 ## Testing
 
