@@ -98,7 +98,7 @@ function Catalog() {
   if (products.error) return <p role="alert">{products.error} <button onClick={products.retry}>Retry</button></p>;
   if (!products.data) return <p>Loading catalog…</p>;
   if (products.data.length === 0) return <p>No products are available.</p>;
-  return <form onSubmit={submit}>
+  return <form className="portal-panel catalog" onSubmit={submit}>
     <h2>Catalog</h2>
     {products.data.map(product => <p key={product.id}>
       <label>{product.name} · {product.price}
@@ -117,16 +117,16 @@ function History() {
   const { data, error, retry } = useRead<Order[]>('/api/orders');
   if (error) return <p role="alert">{error} <button onClick={retry}>Retry</button></p>;
   if (!data) return <p>Loading orders…</p>;
-  return <><h2>Order history</h2>{data.length ? <ul>{data.map(order =>
+  return <section className="portal-panel"><h2>Order history</h2>{data.length ? <ul className="order-history">{data.map(order =>
       <li key={order.id}><Link to={'/orders/' + order.id}>Order {order.id}</Link></li>
-  )}</ul> : <p>No orders yet.</p>}</>;
+  )}</ul> : <p>No orders yet.</p>}</section>;
 }
 
 function OrderDetail() {
   const { id } = useParams();
   const { data, error } = useRead<Order>('/api/orders/' + encodeURIComponent(id ?? ''));
   if (error) return <p role="alert">Unable to open this order. {error}</p>;
-  return data ? <><h2>Order {data.id}</h2><p>Total: {data.totalAmount}</p></> : <p>Loading order…</p>;
+  return data ? <section className="portal-panel"><h2>Order {data.id}</h2><p>Total: {data.totalAmount}</p></section> : <p>Loading order…</p>;
 }
 
 function Portal() {
@@ -174,7 +174,7 @@ function Portal() {
   return <main>
     <h1>Customer portal</h1>
     {session ? <>
-      <nav><Link to="/">Catalog</Link> · <Link to="/orders">Orders</Link> ·
+      <nav aria-label="Customer portal"><Link to="/">Catalog</Link> <Link to="/orders">Orders</Link>
         <button onClick={() => void signOut()}>Sign out</button></nav>
       <Routes>
         <Route path="/" element={<Catalog />} />
@@ -182,7 +182,7 @@ function Portal() {
         <Route path="/orders/:id" element={<OrderDetail />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </> : <form onSubmit={signIn}>
+    </> : <form className="portal-panel sign-in" onSubmit={signIn}>
       <h2>Sign in</h2>
       <p><label>Email <input name="email" type="email" autoComplete="username" required /></label></p>
       <p><label>Password <input name="password" type="password" autoComplete="current-password" required /></label></p>
