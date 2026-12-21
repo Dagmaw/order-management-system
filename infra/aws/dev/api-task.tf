@@ -22,6 +22,20 @@ resource "aws_ecs_task_definition" "api" {
   execution_role_arn       = aws_iam_role.api_execution.arn
   task_role_arn            = aws_iam_role.api_task.arn
 
+  volume {
+    name = "browser-session-keys"
+
+    efs_volume_configuration {
+      file_system_id     = aws_efs_file_system.browser_session_keys.id
+      transit_encryption = "ENABLED"
+
+      authorization_config {
+        access_point_id = aws_efs_access_point.browser_session_keys.id
+        iam             = "ENABLED"
+      }
+    }
+  }
+
   runtime_platform {
     operating_system_family = "LINUX"
     cpu_architecture        = "X86_64"
@@ -40,8 +54,14 @@ resource "aws_ecs_task_definition" "api" {
           protocol      = "tcp"
         }
       ]
+      mountPoints = [{
+        sourceVolume  = "browser-session-keys"
+        containerPath = "/app/browser-keys"
+        readOnly      = false
+      }]
 
       environment = concat([
+        { name = "BrowserSession__KeyDirectory", value = "/app/browser-keys" },
         { name = "ASPNETCORE_ENVIRONMENT", value = "Production" },
         { name = "ApiDocs__Enabled", value = "true" },
         { name = "ASPNETCORE_HTTP_PORTS", value = "8080" },
@@ -95,7 +115,12 @@ resource "aws_ecs_task_definition" "api" {
     }
   }
 
-  depends_on = [aws_iam_role_policy.api_execution, aws_iam_role_policy.api_inventory_identity]
+  depends_on = [
+    aws_iam_role_policy.api_execution,
+    aws_iam_role_policy.api_inventory_identity,
+    aws_iam_role_policy.api_browser_session_keys,
+    aws_efs_mount_target.browser_session_keys,
+  ]
 
   tags = {
     Project     = "order-management-system"
