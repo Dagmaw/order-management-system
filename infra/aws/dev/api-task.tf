@@ -116,6 +116,7 @@ resource "aws_ecs_task_definition" "api" {
   }
 
   depends_on = [
+    aws_vpc_security_group_egress_rule.api_to_browser_session_keys,
     aws_iam_role_policy.api_execution,
     aws_iam_role_policy.api_inventory_identity,
     aws_iam_role_policy.api_browser_session_keys,
