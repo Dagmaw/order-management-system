@@ -36,6 +36,62 @@ try
         return 0;
     }
 
+    if (operation == "check-inventory-assignment")
+    {
+        if (!int.TryParse(Required("OPERATOR_ORDER_ID"), out var orderId) || orderId <= 0)
+        {
+            throw new InvalidOperationException("OPERATOR_ORDER_ID must be a positive integer.");
+        }
+
+        var ordersSettings = new NpgsqlConnectionStringBuilder(connection.ConnectionString)
+        {
+            Database = "ordermanagement"
+        };
+
+        await using var orders = new NpgsqlConnection(ordersSettings.ConnectionString);
+        await orders.OpenAsync();
+
+        await using var lookup = new NpgsqlCommand("""
+            SELECT o."InventorySubmissionId"
+            FROM public."Orders" AS o
+            JOIN public."OrderSubmissions" AS s
+                ON s."Id" = o."InventorySubmissionId"
+            WHERE o."Id" = @order_id AND s."State" = 'Completed'
+            """, orders);
+        lookup.Parameters.AddWithValue("order_id", orderId);
+
+        if (await lookup.ExecuteScalarAsync() is not Guid reservationId)
+        {
+            Console.Error.WriteLine($"Order {orderId} has no completed Inventory submission.");
+            return 1;
+        }
+
+        var inventorySettings = new NpgsqlConnectionStringBuilder(connection.ConnectionString)
+        {
+            Database = "inventory"
+        };
+
+        await using var inventory = new NpgsqlConnection(inventorySettings.ConnectionString);
+        await inventory.OpenAsync();
+
+        await using var reservationLookup = new NpgsqlCommand("""
+            SELECT status
+            FROM public.inventory_reservation
+            WHERE reservation_id = @reservation_id
+            """, inventory);
+        reservationLookup.Parameters.AddWithValue("reservation_id", reservationId);
+
+        if (await reservationLookup.ExecuteScalarAsync() is not string status
+            || status != "RESERVED")
+        {
+            Console.Error.WriteLine($"Order {orderId} has no active Inventory reservation.");
+            return 1;
+        }
+
+        Console.WriteLine($"Verified order {orderId}: Inventory reservation {reservationId} is RESERVED.");
+        return 0;
+    }
+
     var options = new DbContextOptionsBuilder<ApplicationDbContext>()
         .UseNpgsql(connection.ConnectionString)
         .Options;
