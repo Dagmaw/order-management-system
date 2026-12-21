@@ -36,7 +36,7 @@ try
         return 0;
     }
 
-    if (operation == "check-inventory-assignment")
+    if (operation is "check-inventory-assignment" or "assign-inventory-reservation")
     {
         if (!int.TryParse(Required("OPERATOR_ORDER_ID"), out var orderId) || orderId <= 0)
         {
@@ -86,6 +86,43 @@ try
         {
             Console.Error.WriteLine($"Order {orderId} has no active Inventory reservation.");
             return 1;
+        }
+
+        if (operation == "assign-inventory-reservation")
+        {
+            var operatorSubject = Required("OPERATOR_SUBJECT").Trim();
+            await using var transaction = await inventory.BeginTransactionAsync();
+
+            await using var assign = new NpgsqlCommand("""
+                INSERT INTO public.operator_reservation_access
+                    (operator_subject, order_id, reservation_id)
+                SELECT @operator_subject, @order_id, reservation_id
+                FROM public.inventory_reservation
+                WHERE reservation_id = @reservation_id AND status = 'RESERVED'
+                ON CONFLICT (operator_subject, order_id) DO NOTHING
+                """, inventory, transaction);
+            assign.Parameters.AddWithValue("operator_subject", operatorSubject);
+            assign.Parameters.AddWithValue("order_id", orderId);
+            assign.Parameters.AddWithValue("reservation_id", reservationId);
+            await assign.ExecuteNonQueryAsync();
+
+            await using var verifyAssignment = new NpgsqlCommand("""
+                SELECT reservation_id
+                FROM public.operator_reservation_access
+                WHERE operator_subject = @operator_subject AND order_id = @order_id
+                """, inventory, transaction);
+            verifyAssignment.Parameters.AddWithValue("operator_subject", operatorSubject);
+            verifyAssignment.Parameters.AddWithValue("order_id", orderId);
+
+            if (await verifyAssignment.ExecuteScalarAsync() is not Guid assignedId
+                || assignedId != reservationId)
+            {
+                Console.Error.WriteLine($"Could not verify the operator assignment for order {orderId}.");
+                return 1;
+            }
+
+            await transaction.CommitAsync();
+            Console.WriteLine($"Verified operator assignment for order {orderId}.");
         }
 
         Console.WriteLine($"Verified order {orderId}: Inventory reservation {reservationId} is RESERVED.");
