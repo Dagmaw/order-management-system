@@ -173,4 +173,3 @@ resource "aws_vpc_security_group_ingress_rule" "inventory_alb_from_cloudfront" {
   from_port                    = 443
   to_port                      = 443
 }
-
