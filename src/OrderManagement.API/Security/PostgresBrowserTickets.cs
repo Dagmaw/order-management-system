@@ -7,10 +7,8 @@ using Npgsql;
 namespace OrderManagement.API.Security;
 
 public sealed class PostgresBrowserTickets(
-    IConfiguration configuration, IDataProtectionProvider keys) : ITicketStore
+    string connectionString, IDataProtectionProvider keys) : ITicketStore
 {
-    private readonly string connectionString = configuration.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("Missing Orders database connection.");
     // Why: Give browser tickets their own protection purpose.
     private readonly IDataProtector protector = keys.CreateProtector("Orders.BrowserTicket.v1");
 

@@ -78,21 +78,24 @@ builder.Services.AddSerilog((services, configuration) =>
 builder.Services.AddDbContext<ApplicationDbContext>(
     (serviceProvider, options) =>
     {
-        var configuration = serviceProvider
-            .GetRequiredService<IConfiguration>();
-
-        var connectionString = useDatabaseEnvironment
-            ? BuildDatabaseConnection(configuration)
-            : configuration.GetConnectionString("DefaultConnection");
-
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "Connection string 'DefaultConnection' is missing or empty.");
-        }
-
-        options.UseNpgsql(connectionString);
+        var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+        options.UseNpgsql(ResolveOrdersConnectionString(configuration));
     });
+
+string ResolveOrdersConnectionString(IConfiguration configuration)
+{
+    var connectionString = useDatabaseEnvironment
+        ? BuildDatabaseConnection(configuration)
+        : configuration.GetConnectionString("DefaultConnection");
+
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "Connection string 'DefaultConnection' is missing or empty.");
+    }
+
+    return connectionString;
+}
 
 builder.Services
     .AddIdentityCore<ApplicationUser>(options =>
@@ -160,7 +163,10 @@ builder.Services.AddDataProtection()
         builder.Configuration["BrowserSession:KeyDirectory"]
         ?? throw new InvalidOperationException("Configure BrowserSession:KeyDirectory.")));
 
-builder.Services.AddSingleton<PostgresBrowserTickets>();
+builder.Services.AddSingleton<PostgresBrowserTickets>(services =>
+    new PostgresBrowserTickets(
+        ResolveOrdersConnectionString(services.GetRequiredService<IConfiguration>()),
+        services.GetRequiredService<IDataProtectionProvider>()));
 // Why: Agree on the exact request header React will send for writes.
 builder.Services.AddAntiforgery(options => options.HeaderName = "X-CSRF-Token");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
