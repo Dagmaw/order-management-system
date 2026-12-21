@@ -165,3 +165,11 @@ output "inventory_foundation" {
     target_group_arn       = aws_lb_target_group.inventory.arn
   }
 }
+resource "aws_vpc_security_group_ingress_rule" "inventory_alb_from_cloudfront" {
+  description                  = "HTTPS from CloudFront VPC origins"
+  security_group_id            = aws_security_group.inventory_alb.id
+  referenced_security_group_id = "sg-042f76580afa7d6c4"
+  ip_protocol                  = "tcp"
+  from_port                    = 443
+  to_port                      = 443
+}
