@@ -1,5 +1,5 @@
 locals {
-  api_image = "638500336727.dkr.ecr.us-east-1.amazonaws.com/order-management-api@sha256:105e39a02d0f7975822e7ea3b1d50c9460c82c490580bf8bf2dbe6666bf432c4"
+  api_image = "638500336727.dkr.ecr.us-east-1.amazonaws.com/order-management-api@sha256:0be6669fadc0cc8c6321917f668f22d792380e3e36a84de4be36aa21deab6aaa"
 }
 
 resource "aws_cloudwatch_log_group" "api" {
