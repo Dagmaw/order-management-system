@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { operatorAuth } from './operator-auth';
+import { getOperatorAccessToken } from './operator-auth';
 
 interface Reservation {
   reservationId: string;
@@ -34,9 +34,7 @@ export class App {
     this.lookupMessage.set(`Looking up Order ${orderId}…`);
 
     try {
-      // Refresh the token if it has less than 30 seconds remaining.
-      await operatorAuth.updateToken(30);
-      const token = operatorAuth.token;
+      const token = await getOperatorAccessToken();
 
       if (!token) {
         this.lookupMessage.set('Sign in again before looking up a reservation.');
