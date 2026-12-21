@@ -1,7 +1,7 @@
 # Section 13.3: published image; database bootstrap verified by run 46116062115.
 variable "inventory_image" {
   type    = string
-  default = "638500336727.dkr.ecr.us-east-1.amazonaws.com/inventory-service@sha256:f087764bdec740e246f424a06b184dcd2b50236b5391ee48291c696f219a9c9e"
+  default = "638500336727.dkr.ecr.us-east-1.amazonaws.com/inventory-service@sha256:e51ab9064707e62a371ad36b43d7bcc060c57d916f10bbd458bb3d4f7d32d409"
   validation {
     condition     = var.inventory_image == "" || can(regex("^638500336727\\.dkr\\.ecr\\.us-east-1\\.amazonaws\\.com/inventory-service@sha256:[a-f0-9]{64}$", var.inventory_image))
     error_message = "Inventory image must be an immutable digest in the project Inventory repository."
@@ -28,6 +28,12 @@ resource "aws_ecs_task_definition" "inventory" {
       { name = "JAVA_TOOL_OPTIONS", value = "-XX:MaxRAMPercentage=65" },
       { name = "INVENTORY_DATABASE_URL", value = "jdbc:postgresql://${aws_db_instance.main.address}:5432/inventory?sslmode=verify-full&sslrootcert=/app/certs/global-bundle.pem" },
       { name = "INVENTORY_OPERATIONS_ENABLED", value = "true" },
+      { name = "INVENTORY_OPERATOR_ENABLED", value = "true" },
+      { name = "INVENTORY_OPERATOR_ISSUER", value = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_NeEXmMBei" },
+      { name = "INVENTORY_OPERATOR_AUDIENCE", value = "https://inventory-dev.kaddigitalsolutions.com" },
+      { name = "INVENTORY_OPERATOR_JWKS", value = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_NeEXmMBei/.well-known/jwks.json" },
+      { name = "INVENTORY_OPERATOR_SCOPE", value = "https://inventory-dev.kaddigitalsolutions.com/reservations.read" },
+      { name = "INVENTORY_OPERATOR_REQUIREDGROUP", value = "inventory-operators" },
       { name = "INVENTORY_JWT_MODE", value = "Cognito" },
       { name = "INVENTORY_JWT_ISSUER", value = local.service_identity_issuer },
       { name = "INVENTORY_JWT_JWK_SET_URI", value = "${local.service_identity_issuer}/.well-known/jwks.json" },
