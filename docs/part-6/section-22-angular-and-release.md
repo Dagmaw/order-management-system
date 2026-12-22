@@ -346,7 +346,23 @@ Run `npx playwright test tests/customer-order.spec.ts`. Verify cross-account acc
 
 ### 22.3.1 · Verification evidence
 
-Run the React browser test and look up the same order in Angular. Record the tested revision, environment, failure retest and rollback procedure. Record local and AWS dev results as verified.
+| Environment | Check | Observed result |
+| --- | --- | --- |
+| Local | React checkout and Angular reservation lookup | Checkout for Order Test Product A was compensated because Inventory could not reserve the requested stock. Retrying with one unit of the in-stock Day 2 Updated Product created order **24**. After assignment to the local Keycloak operator, Angular showed **RESERVED**, product ID **1**, quantity **1**. |
+| AWS dev | Playwright checkout and Angular reservation lookup | Playwright reported **1 passed**, created order **7**, and found it in order history. A one-off ECS task verified the reservation and provisioned the operator assignment. Angular showed **RESERVED**, product ID **1**, quantity **1**. |
+| AWS dev | Customer isolation and order replay | The owner could open order **5**. The other customer’s history omitted it, and direct lookup returned **404**. Replaying checkout for order **6** returned **201** with the original order ID, and history still showed one order after the replay. |
+| AWS dev | Inventory authorization | The API returned **401** without a token, **403** for a signed-in user outside the operator group, **200** for assigned order **5**, and **404** for unassigned order **4**. The read-only ECS check confirmed that order 4 had an active reservation. |
+| AWS dev | Legacy bearer and browser session | Swagger bearer login and `GET /api/orders/6` both returned **200**. After ECS replaced the Orders API task on revision **6**, the original browser session still displayed order **6** after refresh. |
+| CI | Frontend builds | [PR #105](https://github.com/Dagmaw/order-management-system/pull/105) added the two frontend build jobs. Build and Test **#241** passed on `main` at commit `7651ae9`. |
+
+The local run used `http://localhost:5174` for React, `http://localhost:4200` for Angular, and Keycloak for operator authentication. AWS dev used the [customer portal](https://portal-dev.kaddigitalsolutions.com/) and [Inventory Operator Dashboard](https://inventory-dev.kaddigitalsolutions.com/), with Cognito for operator authentication.
+
+Verification commands used during the release:
+
+- From `apps/customer-portal`, run `npx.cmd playwright test tests/customer-order.spec.ts --workers=1` with the dev portal URL, test customer credentials, and in-stock product configured in the test environment.
+- From the repository root, use `docker compose ls` and `docker compose ps` to check the local services. Start React with `npm.cmd run dev` from `apps/customer-portal` and Angular with `npm.cmd start -- --proxy-config proxy.conf.json` from `apps/inventory-operator-ui` when they are not already running.
+
+The verified AWS dev runtime baseline was `order-management-dev-api:6` and `order-management-dev-inventory:3`. Earlier Orders API revisions **5** and **4** were inactive. Rollback to an earlier revision remains **untested**. Use the reviewed Terraform workflow and an approved pinned image for recovery, then repeat sign-in, order read, and authorized reservation lookup.
 
 <a name="part6-22-3-2"></a>
 
